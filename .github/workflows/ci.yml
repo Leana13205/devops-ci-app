@@ -34,7 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image
-        run: docker build -t devops-ci-app:ci .
+        run: docker buildx build --provenance=false --load -t devops-ci-app:ci .
       - name: Smoke-test container
         shell: bash
         run: |
@@ -62,3 +62,15 @@ jobs:
           docker tag devops-ci-app:ci "$image:latest"
           docker push "$image:$GITHUB_SHA"
           docker push "$image:latest"
+      - name: Save released image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker save "$image" -o image.tar
+      - name: Upload released image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-${{ github.sha }}
+          path: image.tar
+          retention-days: 7
