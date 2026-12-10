@@ -1,7 +1,7 @@
 """HTTP-интерфейс учебного приложения."""
 from flask import Flask, jsonify
 
-VERSION = "1.1.0-Lebedeva"
+VERSION = "1.0.0"
 
 
 def create_app():
