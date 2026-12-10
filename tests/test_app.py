@@ -14,4 +14,4 @@ def test_index():
     body = response.get_json()
     assert body["service"] == "devops-ci-app"
     assert body["status"] == "running"
-    assert body["version"].startswith("1.")
+    assert body["version"] == "1.1.0-Lebedeva"
