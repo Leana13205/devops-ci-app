@@ -66,6 +66,8 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}:$GITHUB_SHA"
+          docker image rm "$image"
+          docker pull "$image"
           docker save "$image" -o image.tar
       - name: Upload released image
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -74,3 +76,29 @@ jobs:
           name: image-${{ github.sha }}
           path: image.tar
           retention-days: 7
+  deploy:
+    needs: [image]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: [self-hosted, devops-vm]
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-devops-vm
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy with Ansible
+        working-directory: ansible
+        run: >-
+          ansible-playbook site.yml
+          -e "app_tag=$GITHUB_SHA"
+      - name: Check through Nginx
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8081/health
+          curl --fail --silent --show-error http://127.0.0.1:8081/
+      - name: Read deployed image
+        run: |
+          ssh -p 2222 -o BatchMode=yes -i "$HOME/.ssh/devops_vm" devops@127.0.0.1 \
+            "sudo -n docker inspect -f '{{.Config.Image}}' devops-ci-app"
